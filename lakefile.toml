@@ -11,6 +11,7 @@ linter.style.longLine = true
 linter.unusedTactic = false
 linter.unreachableTactic = false
 backward.isDefEq.respectTransparency = false
+backward.defeqAttrib.useBackward = true
 maxSynthPendingDepth = 3
 
 [[require]]

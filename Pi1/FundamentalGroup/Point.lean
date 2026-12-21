@@ -38,14 +38,6 @@ lemma CategoryTheory.Iso.ofHom_commRingCatIsoToRingEquiv_symm {R S : CommRingCat
 
 end
 
-@[simp]
-lemma IntermediateField.map_top {F E E' : Type*} [Field F] [Field E] [Field E'] [Algebra F E]
-    [Algebra F E'] (f : E →ₐ[F] E') :
-    map f (⊤ : IntermediateField F E) = f.fieldRange := by
-  ext : 1
-  simp only [map, top_toSubalgebra, Algebra.map_top, AlgHom.mem_fieldRange]
-  rfl
-
 lemma IntermediateField.FG.finite_of_isAlgebraic {F E : Type*}
     [Field F] [Field E] [Algebra F E]
     {L : IntermediateField F E} (hL : L.FG)
@@ -54,18 +46,6 @@ lemma IntermediateField.FG.finite_of_isAlgebraic {F E : Type*}
   have : Algebra.EssFiniteType F ↥L := by
     rwa [IntermediateField.essFiniteType_iff]
   apply Algebra.finite_of_essFiniteType_of_isAlgebraic
-
-section
-
-variable {R A B C : Type*} [CommSemiring R] [Semiring A] [Semiring B] [Semiring C]
-  [Algebra R A] [Algebra R B] [Algebra R C]
-
-@[simp]
-lemma AlgEquiv.toRingHom_refl :
-    (AlgEquiv.refl (R := R) (A₁ := A) : A →+* A) = RingHom.id _ :=
-  rfl
-
-end
 
 section
 
@@ -150,7 +130,8 @@ scoped notation3:arg "ξ " k:arg K:arg => Spec.map (CommRingCat.ofHom <| algebra
 noncomputable
 instance (X : FiniteEtale (Spec (.of k))) :
     SMul (K ≃ₐ[k] K) (Over.mk (ξ k K) ⟶ X.toComma) where
-  smul g x := Over.homMk (Spec.map (CommRingCat.ofHom g))
+  smul g x := Over.homMk (U := Over.mk (ξ k K)) (V := Over.mk (ξ k K))
+    (Spec.map (CommRingCat.ofHom (g : K →+* K)))
     (by
       dsimp only [Over.mk_left, Functor.const_obj_obj, Over.mk_hom]
       rw [← Spec.map_comp, ← CommRingCat.ofHom_comp, ← AlgEquiv.toAlgHom_toRingHom,
@@ -159,14 +140,15 @@ instance (X : FiniteEtale (Spec (.of k))) :
 @[simp]
 lemma algEquiv_smul_hom {X : FiniteEtale (Spec (.of k))} (g : K ≃ₐ[k] K)
     (x : Over.mk (ξ k K) ⟶ X.toComma) :
-    (g • x).left = Spec.map (CommRingCat.ofHom g) ≫ x.left :=
+    (g • x).left = Spec.map (CommRingCat.ofHom (g : K →+* K)) ≫ x.left :=
   rfl
 
 variable (X : FiniteEtale (Spec (.of k)))
 
 noncomputable
 instance : MulAction (K ≃ₐ[k] K) (Over.mk (ξ k K) ⟶ X.toComma) where
-  smul g x := Over.homMk (Spec.map (CommRingCat.ofHom g))
+  smul g x := Over.homMk (U := Over.mk (ξ k K)) (V := Over.mk (ξ k K))
+    (Spec.map (CommRingCat.ofHom (g : K →+* K)))
     (by
       dsimp only [Over.mk_left, Functor.const_obj_obj, Over.mk_hom]
       rw [← Spec.map_comp, ← CommRingCat.ofHom_comp, ← AlgEquiv.toAlgHom_toRingHom,
@@ -248,7 +230,7 @@ def homEquivAlgHom (X : FiniteEtale (Spec (.of k))) :
       ← Spec.map_comp_assoc, Iso.inv_hom_id]
     simp
   right_inv x := by
-    apply AlgHom.coe_ringHom_injective
+    apply AlgHom.toRingHom_injective
     dsimp
     rw [← CommRingCat.hom_comp, ← CommRingCat.hom_comp]
     simp only [Category.assoc, Scheme.ΓSpecIso_naturality]

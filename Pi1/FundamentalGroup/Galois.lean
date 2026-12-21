@@ -11,18 +11,13 @@ public import Mathlib.AlgebraicGeometry.Morphisms.WeaklyEtale
 public import Mathlib.AlgebraicGeometry.Sites.Fpqc
 public import Mathlib.AlgebraicGeometry.Morphisms.Immersion
 public import Mathlib.AlgebraicGeometry.Morphisms.UniversallyInjective
+public import Mathlib.CategoryTheory.Limits.MorphismProperty
 public import Mathlib.CategoryTheory.MorphismProperty.Limits
 public import Mathlib.CategoryTheory.Galois.IsFundamentalgroup
 public import Mathlib.RingTheory.Smooth.StandardSmoothCotangent
 public import Mathlib.RingTheory.Flat.TorsionFree
 public import Mathlib.RingTheory.Henselian
 public import Mathlib.Topology.Connected.CardComponents
-public import Pi1.Mathlib.AlgebraicGeometry.Limits
-public import Pi1.Mathlib.AlgebraicGeometry.Morphisms.Flat
-public import Pi1.Mathlib.RingTheory.RingHom.Etale
-public import Pi1.Mathlib.RingTheory.RingHom.Smooth
-public import Pi1.Mathlib.CategoryTheory.Limits.MorphismProperty
-public import Pi1.Mathlib.RingTheory.Ideal.Quotient.Operations
 public import Pi1.FundamentalGroup.FiniteEtale
 public import Pi1.FundamentalGroup.Rank
 
@@ -54,10 +49,6 @@ instance {C D : Type*} [Category C] [Category D] (F : C ⥤ D) {G : Type*} [Grou
 
 namespace AlgebraicGeometry
 
-section General
-
-end General
-
 namespace FiniteEtale
 
 variable (X : Scheme.{u})
@@ -72,7 +63,7 @@ instance (X : Scheme.{u}) : PreGaloisCategory (FiniteEtale X) where
     have hA : IsClosed A := i.hom.left.isClosedEmbedding.isClosed_range
     let U : g.left.Opens := ⟨Aᶜ, hA.isOpen_compl⟩
     have : IsClosedImmersion U.ι := by
-      apply isClosedImmersion_of_isPreimmersion_of_isClosed
+      apply IsClosedImmersion.of_isPreimmersion
       simp only [Scheme.Opens.range_ι, TopologicalSpace.Opens.coe_mk, isClosed_compl_iff, U, A]
       apply IsOpenImmersion.isOpen_range
     let u : FiniteEtale X := ⟨Over.mk (U.ι ≫ g.hom), by simpa using ⟨⟩⟩
@@ -146,7 +137,7 @@ def inventScheme (Ω : Type u) [Field Ω] : FintypeCat.{u} ⥤ FiniteEtale (Spec
     mk (Spec.map <| CommRingCat.ofHom <| algebraMap Ω (S → Ω))
   map {S T} f :=
     MorphismProperty.Over.homMk
-      (Spec.map <| CommRingCat.ofHom <| Pi.ringHom (fun s ↦ Pi.evalRingHom _ (f s))) <| by
+      (Spec.map <| CommRingCat.ofHom <| RingHom.pi (fun s ↦ Pi.evalRingHom _ (f s))) <| by
       dsimp
       rw [← Spec.map_comp]
       rfl
@@ -196,7 +187,7 @@ def inventForgetIso : inventScheme Ω ⋙ forgetScheme Ω ≅ 𝟭 FintypeCat :=
         Equiv.symm_symm]
       simp only [← FintypeCat.hom_apply]
       have : (Pi.evalRingHom (fun i ↦ Ω) x).comp
-          (Pi.ringHom fun s ↦ Pi.evalRingHom (fun a ↦ Ω) (f s)) = Pi.evalRingHom _ (f x) := rfl
+          (RingHom.pi fun s ↦ Pi.evalRingHom (fun a ↦ Ω) (f s)) = Pi.evalRingHom _ (f x) := rfl
       /- This was:
       ```
       rw [← Scheme.Hom.comp_apply, ← Spec.map_comp, ← CommRingCat.ofHom_comp]
@@ -325,10 +316,6 @@ def _root_.AlgebraicGeometry.IsFiniteEtale.isoSpecFun [IsSepClosed Ω] (X : Sche
     (RingEquiv.piCongrRight a).trans (RingEquiv.piCongrLeft (fun _ ↦ Ω) e.symm)
   i1 ≪≫ Scheme.Spec.mapIso o.toCommRingCatIso.symm.op
 
-lemma IsArtinianRing.equivPi_apply (R : Type*) [CommRing R] [IsArtinianRing R] [_root_.IsReduced R]
-    (x : R) (m : MaximalSpectrum R) :
-    (IsArtinianRing.equivPi R x) m = Ideal.Quotient.mk m.asIdeal x := rfl
-
 @[reassoc (attr := simp)]
 lemma _root_.AlgebraicGeometry.IsFiniteEtale.isoSpecFun_hom_SpecMap [IsSepClosed Ω]
     (X : Scheme.{u}) [X.Over (Spec (.of Ω))] [IsFiniteEtale (X ↘ Spec (.of Ω))] :
@@ -348,8 +335,7 @@ lemma _root_.AlgebraicGeometry.IsFiniteEtale.isoSpecFun_hom_SpecMap [IsSepClosed
   dsimp
   apply (IsArtinianRing.equivPi Γ(X, ⊤)).injective
   ext j
-  dsimp [← AlgEquiv.symm_toRingEquiv]
-  simp [RingHom.algebraMap_toAlgebra]
+  simp [← AlgEquiv.symm_toRingEquiv, RingHom.algebraMap_toAlgebra, -IsArtinianRing.equivPi_apply]
   rw [IsArtinianRing.equivPi_apply]
   simp [Scheme.Hom.appTop, Scheme.Hom.appLE, Iso.commRingCatIsoToRingEquiv]
 
@@ -358,7 +344,7 @@ lemma IsArtinianRing.equivPi_naturality_apply (R S : Type*) [CommRing R] [CommRi
     [IsArtinianRing R] [IsArtinianRing S] [_root_.IsReduced R] [_root_.IsReduced S]
     (f : R →+* S) (x : R) :
     IsArtinianRing.equivPi S (f x) =
-      Pi.ringHom
+      RingHom.pi
         (fun m ↦ RingHom.comp
           (by exact Ideal.quotientMap m.asIdeal f (by simp))
           (Pi.evalRingHom _ ⟨Ideal.comap f m.asIdeal, IsArtinianRing.isMaximal_of_isPrime _⟩))
@@ -394,13 +380,13 @@ def forgetInventIso [IsSepClosed Ω] : 𝟭 (FiniteEtale _) ≅ forgetScheme Ω 
         RingEquiv.symm_trans_apply, RingEquiv.piCongrRight_symm, RingEquiv.symm_symm]
       apply (IsArtinianRing.equivPi Γ(X.left, ⊤)).injective
       ext j
-      dsimp [← AlgEquiv.symm_toRingEquiv]
+      dsimp [← AlgEquiv.symm_toRingEquiv, -IsArtinianRing.equivPi_apply]
       simp only [AlgEquiv.apply_symm_apply, RingEquiv.piCongrRight_apply,
         RingEquiv.piCongrLeft_symm_apply, Equiv.symm_symm, RingEquiv.piCongrLeft'_apply,
-        Equiv.symm_trans_apply, Homeomorph.coe_symm_toEquiv, Pi.ringHom_apply, Pi.evalRingHom_apply,
+        Equiv.symm_trans_apply, Homeomorph.coe_symm_toEquiv, RingHom.pi_apply, Pi.evalRingHom_apply,
         RingEquiv.coe_ofBijective]
       rw [IsArtinianRing.equivPi_naturality_apply]
-      simp only [AlgEquiv.apply_symm_apply, Pi.ringHom_apply, RingHom.coe_comp, Function.comp_apply,
+      simp only [AlgEquiv.apply_symm_apply, RingHom.pi_apply, RingHom.coe_comp, Function.comp_apply,
         Pi.evalRingHom_apply, RingEquiv.piCongrRight_apply, RingEquiv.piCongrLeft_symm_apply,
         Equiv.symm_symm, RingEquiv.piCongrLeft'_apply, Equiv.symm_trans_apply,
         Homeomorph.coe_symm_toEquiv, RingEquiv.coe_ofBijective, Ideal.quotientMap_algebraMap,
@@ -432,18 +418,8 @@ variable {ξ} in
 def fiberPt {A : FiniteEtale X} (x : (fiber ξ).obj A) : A.left :=
   (pullback.fst A.hom ξ).base x
 
-instance [IsSepClosed Ω] : PreservesFiniteLimits (pullback ξ) := by
-  dsimp [pullback]
-  apply AffineAnd.preservesFiniteLimits_pullback
-
-instance (X : Type*) [TopologicalSpace X] [LocallyConnectedSpace X] :
-    DiscreteTopology (ConnectedComponents X) := by
-  rw [discreteTopology_iff_isOpen_singleton]
-  intro i
-  obtain ⟨x, rfl⟩ := ConnectedComponents.surjective_coe i
-  rw [← ConnectedComponents.isQuotientMap_coe.isOpen_preimage,
-    connectedComponents_preimage_singleton]
-  exact isOpen_connectedComponent
+instance [IsSepClosed Ω] : PreservesFiniteLimits (pullback ξ) :=
+  inferInstanceAs <| PreservesFiniteLimits (MorphismProperty.Over.pullback @IsFiniteEtale ⊤ ξ)
 
 def _root_.AlgebraicGeometry.Scheme.connCompOpen {X : Scheme.{u}}
     [Finite (_root_.ConnectedComponents X)]
@@ -611,7 +587,7 @@ instance galoisCategory [ConnectedSpace X] : GaloisCategory (FiniteEtale X) wher
     let Ω : Type u := AlgebraicClosure k
     let ξ : Spec (.of Ω) ⟶ X :=
       Spec.map (CommRingCat.ofHom <| algebraMap k Ω) ≫ X.fromSpecResidueField x
-    exact ⟨fiber ξ, ⟨inferInstance⟩⟩
+    exact ⟨fiber ξ, inferInstance⟩
 
 /-- The étale fundamental group of a connected scheme `X` at the geometric point `ξ` is
 the automorphism group of the fiber functor at `ξ`. -/

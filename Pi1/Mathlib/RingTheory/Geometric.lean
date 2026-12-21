@@ -38,7 +38,6 @@ lemma Algebra.TensorProduct.exists_intermediateField_isSeparable_and_mem_range
         x ∈ Set.range
           (Algebra.TensorProduct.map (IsScalarTower.toAlgHom k K Ω) (AlgHom.id k R)) := by
   induction x with
-  | zero => exact ⟨⊥, inferInstance, inferInstance, 0, by simp⟩
   | add x y hx hy =>
     obtain ⟨K, hK₁, hK₂, ⟨x, rfl⟩⟩ := hx
     obtain ⟨L, hL₁, hL₂, ⟨y, rfl⟩⟩ := hy

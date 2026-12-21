@@ -5,6 +5,7 @@ Authors: Christian Merten
 -/
 module
 
+public import Mathlib.Algebra.Category.Ring.Under.Limits
 public import Mathlib.AlgebraicGeometry.ColimitsOver
 public import Mathlib.AlgebraicGeometry.Morphisms.Affine
 public import Mathlib.AlgebraicGeometry.Morphisms.Flat
@@ -52,7 +53,7 @@ lemma MorphismProperty.Over.pullbackCongr_hom_app_left_snd [HasPullbacks C]
     {X Y : C} {f g : X ⟶ Y} (h : f = g) (A : P.Over Q Y) :
     ((pullbackCongr h).hom.app A).left ≫ pullback.snd _ _ = pullback.snd _ _ := by
   subst h
-  simp [pullbackCongr]
+  simpa [pullbackCongr] using Category.id_comp _
 
 def MorphismProperty.Over.pullbackIso [HasPullbacks C] {X Y : C} (e : X ≅ Y) :
     P.Over Q X ≌ P.Over Q Y where
@@ -84,40 +85,6 @@ end
 
 section
 
-def CategoryTheory.Limits.coneToFan {C D : Type*} [Category C] [Category D] (F : C ⥤ D)
-    {ι : Type*} (f : ι → C) :
-    Cone (Discrete.functor f ⋙ F) ⥤ Fan (fun i ↦ F.obj (f i)) where
-  obj c := Fan.mk c.pt (fun i ↦ c.π.app ⟨i⟩)
-  map {c d} f := { hom := f.hom }
-
-def CategoryTheory.Limits.coneEquivFan {C D : Type*} [Category C] [Category D] (F : C ⥤ D)
-    {ι : Type*} (f : ι → C) :
-    Cone (Discrete.functor f ⋙ F) ≌ Fan (fun i ↦ F.obj (f i)) where
-  functor := {
-    obj := fun c ↦ Fan.mk c.pt (fun i ↦ c.π.app ⟨i⟩)
-    map := fun f ↦ { hom := f.hom }
-  }
-  inverse := {
-    obj := fun c ↦ {
-        pt := c.pt
-        π := Discrete.natTrans c.π.app
-      }
-    map := fun f ↦ { hom := f.hom }
-  }
-  unitIso := eqToIso rfl
-  counitIso := eqToIso rfl
-
-@[implicit_reducible]
-def CategoryTheory.Limits.preservesLimitsOfShapeDiscrete {C D J : Type*} [Category C] [Category D]
-    (F : C ⥤ D) [∀ (f : J → C), PreservesLimit (Discrete.functor f) F] :
-    PreservesLimitsOfShape (Discrete J) F where
-  preservesLimit :=
-      preservesLimit_of_iso_diagram F (Discrete.natIsoFunctor).symm
-
-end
-
-section
-
 variable {C : Type*} [Category C]
 
 instance MorphismProperty.top_isStableUnderBaseChange :
@@ -126,86 +93,6 @@ instance MorphismProperty.top_isStableUnderBaseChange :
 
 instance (P : MorphismProperty C) : (⊤ : MorphismProperty C).HasOfPostcompProperty P where
   of_postcomp _ _ _ _ := trivial
-
-end
-
-section
-
-variable {C : Type*} [Category C] (X : C)
-
-def Over.opToUnderOp : Over (op X) ⥤ (Under X)ᵒᵖ where
-  obj Y := ⟨Under.mk Y.hom.unop⟩
-  map {Z Y} f := ⟨Under.homMk (f.left.unop) (by dsimp; rw [← unop_comp, Over.w])⟩
-
-def Under.opToOverOp : (Under X)ᵒᵖ ⥤ Over (op X) where
-  obj Y := Over.mk (Y.unop.hom.op)
-  map {Z Y} f := Over.homMk f.unop.right.op <| by
-    dsimp
-    rw [← Under.w f.unop, op_comp]
-
-def Over.equivUnderOp : Over (op X) ≌ (Under X)ᵒᵖ where
-  functor := Over.opToUnderOp X
-  inverse := Under.opToOverOp X
-  unitIso := eqToIso rfl
-  counitIso := eqToIso rfl
-
-end
-
-section
-
-namespace CategoryTheory.Limits
-
-variable {C D J : Type*} [Category C] [Category D] [Category J] (F : C ⥤ D)
-  (K : J ⥤ C)
-
-variable {K} in
-def coconeHomOp {c c' : Cocone K} (f : c ⟶ c') : c'.op ⟶ c.op where
-  hom := (f.hom).op
-  w j := by simp [← op_comp]
-
-variable {K} in
-def coneHomOp {c c' : Cone K} (f : c ⟶ c') : c'.op ⟶ c.op where
-  hom := f.hom.op
-  w j := by simp [← op_comp]
-
-variable {K} in
-def coconeHomUnop {c c' : Cocone K} (f : c.op ⟶ c'.op) : c' ⟶ c where
-  hom := f.hom.unop
-  w j := by simpa using congrArg Quiver.Hom.unop (f.w ⟨j⟩)
-
-variable {K} in
-def coneHomUnop {c c' : Cone K} (f : c.op ⟶ c'.op) : c' ⟶ c where
-  hom := f.hom.unop
-  w j := by simpa using congrArg Quiver.Hom.unop (f.w ⟨j⟩)
-
-def opOpCoconeEquiv : Cocone K ≌ Cocone K.op.op where
-  functor := {
-      obj := fun c ↦ c.op.op
-      map := fun {c c'} f ↦ coneHomOp (coconeHomOp f)
-    }
-  inverse := {
-      obj := fun c ↦ c.unop.unop
-      map := fun {c c'} f ↦ coconeHomUnop (coneHomUnop f)
-    }
-  unitIso := eqToIso rfl
-  counitIso := eqToIso rfl
-
-variable {K F} in
-def isColimitOfIsLimitMapOp {c : Cocone K} (h : IsLimit (F.op.mapCone c.op)) :
-    IsColimit (F.mapCocone c) :=
-  IsColimit.ofCoconeEquiv (opOpCoconeEquiv (K ⋙ F)) h.op
-
-@[implicit_reducible]
-def preservesColimitOfOp [PreservesLimit K.op F.op] :
-    PreservesColimit K F where
-  preserves {_} hc := ⟨isColimitOfIsLimitMapOp (isLimitOfPreserves F.op hc.op)⟩
-
-@[implicit_reducible]
-def preservesColimitsOfShapeOfOp [PreservesLimitsOfShape Jᵒᵖ F.op] :
-    PreservesColimitsOfShape J F where
-  preservesColimit {K} := preservesColimitOfOp F K
-
-end CategoryTheory.Limits
 
 end
 
@@ -245,53 +132,31 @@ end
 
 section
 
-@[reassoc]
-lemma Scheme.comp_app_top {X Y Z : Scheme.{u}} (f : X ⟶ Y) (g : Y ⟶ Z) :
-    (f ≫ g).app ⊤ = g.app ⊤ ≫ f.app ⊤ :=
-  rfl
-
-end
-
-section
-
 variable {X Y S : Scheme.{u}} [IsAffine X] [IsAffine Y] [IsAffine S] {f : X ⟶ S} {g : Y ⟶ S}
-
-lemma Γ_isPushout {P : Scheme.{u}} {fst : P ⟶ X} {snd : P ⟶ Y} (h : IsPullback fst snd f g) :
-    IsPushout (f.app ⊤) (g.app ⊤) (fst.app ⊤) (snd.app ⊤) := by
-  haveI : IsAffine (pullback f g) := inferInstance
-  let iso : P ≅ pullback f g := h.isoPullback
-  haveI : IsAffine P := .of_isIso iso.hom
-  let h' : IsPullback (AffineScheme.ofHom fst) (AffineScheme.ofHom snd)
-      (AffineScheme.ofHom f) (AffineScheme.ofHom g) := by
-    apply IsPullback.of_map (F := AffineScheme.forgetToScheme.{u}) (ObjectProperty.hom_ext _ h.w)
-    exact h
-  have h'' := AffineScheme.Γ.rightOp.map_isPullback h'
-  have h2 := h''.unop
-  exact h2.flip
 
 variable (f g)
 
 def ΓpullbackIsoPushout : Γ(pullback f g, ⊤) ≅ pushout f.appTop g.appTop :=
-  IsPushout.isoPushout (Γ_isPushout (f := f) (g := g) <| IsPullback.of_hasPullback f g)
+  IsPushout.isoPushout (isPushout_appTop_of_isPullback <| IsPullback.of_hasPullback f g)
 
 @[reassoc (attr := simp)]
-def inl_ΓpullbackIsoPushout_inv :
+lemma inl_ΓpullbackIsoPushout_inv :
     pushout.inl f.appTop g.appTop ≫ (ΓpullbackIsoPushout f g).inv = (pullback.fst f g).appTop := by
   simp [ΓpullbackIsoPushout]
 
 @[reassoc (attr := simp)]
-def inr_ΓpullbackIsoPushout_inv :
+lemma inr_ΓpullbackIsoPushout_inv :
     pushout.inr f.appTop g.appTop ≫ (ΓpullbackIsoPushout f g).inv = (pullback.snd f g).appTop := by
   simp [ΓpullbackIsoPushout]
 
 @[reassoc (attr := simp)]
-def app_fst_ΓpullbackIsoPushout_hom :
+lemma app_fst_ΓpullbackIsoPushout_hom :
      (pullback.fst f g).appTop ≫ (ΓpullbackIsoPushout f g).hom =
         pushout.inl f.appTop g.appTop := by
   simp [ΓpullbackIsoPushout]
 
 @[reassoc (attr := simp)]
-def app_snd_ΓpullbackIsoPushout_hom :
+lemma app_snd_ΓpullbackIsoPushout_hom :
      (pullback.snd f g).appTop ≫ (ΓpullbackIsoPushout f g).hom =
         pushout.inr f.appTop g.appTop := by
   simp [ΓpullbackIsoPushout]
@@ -391,10 +256,10 @@ instance : (toAffine S).IsEquivalence := (toAffineEquiv S).isEquivalence_functor
 instance : (fromAffine S).IsEquivalence := (toAffineEquiv S).isEquivalence_inverse
 
 def Over.AffineΓ : Over (AffineScheme.mk S inferInstance) ⥤ (Under Γ(S, ⊤))ᵒᵖ :=
-  Over.post AffineScheme.Γ.rightOp ⋙ (Over.equivUnderOp _).functor
+  Over.post AffineScheme.Γ.rightOp ⋙ (Over.opEquivOpUnder _).functor
 
 instance : (Over.AffineΓ S).IsEquivalence := inferInstanceAs <|
-  (Over.post AffineScheme.Γ.rightOp ⋙ (Over.equivUnderOp _).functor).IsEquivalence
+  (Over.post AffineScheme.Γ.rightOp ⋙ (Over.opEquivOpUnder _).functor).IsEquivalence
 
 lemma Γ_eq : Γ S = (toAffine S ⋙ Over.AffineΓ S).leftOp := rfl
 
@@ -459,7 +324,7 @@ instance preservesColimitsOfShapePullback [PreservesLimitsOfShape Jᵒᵖ (Under
     preservesLimitsOfShape_of_natIso (pullbackΓIso f).symm
   have : PreservesLimitsOfShape Jᵒᵖ (pullback f).op :=
     preservesLimitsOfShape_of_reflects_of_preserves _ (Γ T)
-  preservesColimitsOfShapeOfOp (pullback f)
+  preservesColimitsOfShape_of_op _ (pullback f)
 
 instance [Flat f] : PreservesFiniteColimits (pullback f) where
   preservesFiniteColimits _ := inferInstance

@@ -1,6 +1,5 @@
 module
 
-public import Pi1.Mathlib.RingTheory.TensorProduct.Basic
 public import Pi1.RingTheory.FiniteEtale.Equalizer
 
 @[expose] public section
@@ -108,8 +107,8 @@ def auxEquivRHS (f g : A →ₐ[R] B) (T : Type u) [CommRing T] [Algebra R T] [M
         TensorProduct.map (.id (T ⊗[R] S) (T ⊗[R] S)) g) :=
     .trans
       (AlgHom.equalizerCongr
-        (TensorProduct.assoc' R T T S A).symm
-        (TensorProduct.assoc' R T T S B).symm
+        (TensorProduct.assoc R R T T S A).symm
+        (TensorProduct.assoc R R T T S B).symm
         (by ext <;> simp) (by ext <;> simp))
       (AlgHom.equalizerRestrictScalars T _ _)
   (TensorProduct.map (.id R S) f).tensorEqualizerEquiv T T (TensorProduct.map (.id R S) g) |>.trans
@@ -120,22 +119,24 @@ lemma auxEquivRHS_symm_tmul (f g : A →ₐ[R] B) (T : Type u) [CommRing T] [Alg
     [Module.Flat R T] (x : S) :
     (auxEquivRHS (S := S) f g T).symm (algebraMap (T ⊗[R] S) _ (1 ⊗ₜ x)) =
       1 ⊗ₜ algebraMap _ _ x := by
-  simpa [auxEquivRHS, AlgHom.equalizerCongr_symm_apply] using
+  simpa [auxEquivRHS, AlgHom.equalizerCongr_symm_apply] using!
     AlgHom.tensorEqualizerEquiv_symm_apply ..
 
 lemma auxEquivRHS_symm_tmul' (f g : A →ₐ[R] B) (T : Type u) [CommRing T] [Algebra R T]
     [Module.Flat R T] (x : AlgHom.equalizer f g) :
     (auxEquivRHS (S := S) f g T).symm ⟨1 ⊗ₜ (1 ⊗ₜ x), by simp [show f x = g x from x.2]⟩ =
       1 ⊗ₜ ⟨1 ⊗ₜ x, by simp [show f x = g x from x.2]⟩ := by
-  simpa [auxEquivRHS, AlgHom.equalizerCongr_symm_apply] using
-    AlgHom.tensorEqualizerEquiv_symm_apply ..
+  simp only [auxEquivRHS, AlgEquiv.symm_trans_apply, AlgEquiv.symm_symm]
+  rw [AlgHom.equalizerCancelBaseChange_tmul f g T x.1 x.2]
+  exact AlgHom.tensorEqualizerEquiv_symm_apply T T (TensorProduct.map (.id R S) f)
+    (TensorProduct.map (.id R S) g) (1 ⊗ₜ x) (by simp [show f x = g x from x.2])
 
 noncomputable
 def auxEquivLHS (f g : A →ₐ[R] B) (T : Type u) [CommRing T] [Algebra R T] [Module.Flat R T] :
     T ⊗[R] (S ⊗[R] f ≟ₐ g) ≃ₐ[T] (T ⊗[R] S) ⊗[T] ((T ⊗ₘ f) ≟ₐ (T ⊗ₘ g)) :=
   .trans
     (.trans
-      (TensorProduct.assoc' R T T S (f ≟ₐ g)).symm
+      (TensorProduct.assoc R R T T S (f ≟ₐ g)).symm
       (TensorProduct.cancelBaseChange R T T (T ⊗[R] S) (f ≟ₐ g)).symm)
     (TensorProduct.congr .refl (f.tensorEqualizerEquiv T T g))
 
@@ -201,7 +202,7 @@ lemma TensorProduct.map_tensorEqualizer_bijective_iff_tensorEqualizer_map_biject
         AlgHom.coe_restrictScalars']
       erw [AlgHom.comp_apply]
       erw [AlgHom.comp_apply]
-      simp only [AlgEquiv.coe_algHom, auxEquivLHS_one_tmul_one, eLHS]
+      simp only [AlgEquiv.coe_toAlgHom, auxEquivLHS_one_tmul_one, eLHS]
       show 1 ⊗ₜ[R] (AlgHom.tensorEqualizer S S f g) (x ⊗ₜ 1) = eRHS.symm
         ((AlgHom.tensorEqualizer (T ⊗[R] S) (T ⊗[R] S)
           (TensorProduct.map (AlgHom.id T T) f) (TensorProduct.map (AlgHom.id T T) g))
@@ -213,7 +214,7 @@ lemma TensorProduct.map_tensorEqualizer_bijective_iff_tensorEqualizer_map_biject
         eLHS]
       erw [AlgHom.comp_apply]
       erw [AlgHom.comp_apply]
-      simp only [AlgEquiv.coe_algHom]
+      simp only [AlgEquiv.coe_toAlgHom]
       rw [auxEquivLHS_one_one_tmul]
       rw [AlgHom.tensorEqualizer_one_tmul, AlgHom.tensorEqualizer_one_tmul,
         auxEquivRHS_symm_tmul']

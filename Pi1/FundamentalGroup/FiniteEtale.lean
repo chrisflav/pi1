@@ -5,11 +5,11 @@ Authors: Christian Merten
 -/
 module
 
+public import Mathlib.Algebra.Category.Ring.Under.Property
 public import Mathlib.AlgebraicGeometry.Morphisms.Etale
+public import Mathlib.AlgebraicGeometry.Morphisms.FlatMono
 public import Pi1.Mathlib.AlgebraicGeometry.Morphisms.Finite
-public import Pi1.Mathlib.RingTheory.RingHom.Etale
 public import Pi1.FundamentalGroup.AffineAnd
-public import Pi1.RingTheory.StableProperties
 public import Pi1.RingTheory.KerTensor
 
 /-!
@@ -26,10 +26,6 @@ noncomputable section
 universe u
 
 open CategoryTheory Limits
-
-namespace Algebra
-
-end Algebra
 
 namespace RingHom
 
@@ -132,14 +128,14 @@ instance : HasAffineProperty @IsFiniteEtale (affineAnd RingHom.FiniteEtale) := b
     simp only [HasAffineProperty.iff_of_isAffine (P := @IsFinite), and_assoc, and_congr_right_iff]
     intro h
     rw [HasRingHomProperty.iff_of_isAffine (P := @Etale)]
-    rw [RingHom.Etale.iff_locally_isStandardSmoothOfRelativeDimension, and_comm]
+    rw [and_comm]
 
 instance {X Y Z : Scheme.{u}} (f : X ⟶ Y) (g : Y ⟶ Z) [IsFiniteEtale f] [IsFiniteEtale g] :
     IsFiniteEtale (f ≫ g) where
 
 lemma mono_iff {X Y : Scheme.{u}} (f : X ⟶ Y) [IsFiniteEtale f] :
     Mono f ↔ IsOpenImmersion f ∧ IsClosedImmersion f := by
-  refine ⟨fun hf ↦ ⟨inferInstance, ?_⟩, fun ⟨hfo, _⟩ ↦ inferInstance⟩
+  refine ⟨fun hf ↦ ⟨.of_flat_of_mono f, ?_⟩, fun ⟨hfo, _⟩ ↦ inferInstance⟩
   · rw [IsClosedImmersion.iff_isFinite_and_mono]
     exact ⟨inferInstance, inferInstance⟩
 
@@ -230,11 +226,8 @@ instance {Y : Scheme.{u}} (f : X ⟶ Y) :
   have (R S : CommRingCat.{u}) (f : R ⟶ S) :
       PreservesFiniteLimits (MorphismProperty.Under.pushout
         (RingHom.toMorphismProperty RingHom.FiniteEtale) ⊤ f) := by
-    apply CommRingCat.preservesFiniteLimits_pushout_of_hasStableEqualizers
-    · exact FiniteEtale.respectsIso
-    · exact FiniteEtale.hasFiniteProducts
-    · exact FiniteEtale.hasEqualizers
-    · exact FiniteEtale.hasStableEqualizers
+    exact FiniteEtale.hasStableEqualizers.preservesFiniteLimits_pushout FiniteEtale.respectsIso
+      FiniteEtale.hasFiniteProducts FiniteEtale.hasEqualizers f
   apply AffineAnd.preservesFiniteColimits_pullback
   · exact FiniteEtale.respectsIso
   · exact FiniteEtale.hasFiniteProducts
