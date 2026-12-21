@@ -48,6 +48,16 @@ noncomputable def pushoutIsoOfIso [HasPushouts C] {X Y X' Y' Z : C} {f : X ⟶ Y
   hom := pushout.map _ _ _ _ (𝟙 Z) e.hom.right e.hom.left (by simp) (by simp)
   inv := pushout.map _ _ _ _ (𝟙 Z) e.inv.right e.inv.left (by simp) (by simp)
 
+lemma pushoutIsoOfIso_inv_naturality [HasPushouts C] {X Y X' Y' Z Z' : C} {f : X ⟶ Y}
+    {f' : X' ⟶ Y'} (e : CategoryTheory.Arrow.mk f ≅ CategoryTheory.Arrow.mk f') {g : X ⟶ Z}
+    {g' : X ⟶ Z'} (k : Z ⟶ Z') (w : g ≫ k = g') :
+    pushout.desc (k ≫ pushout.inl (e.inv.left ≫ g') f') (pushout.inr (e.inv.left ≫ g') f')
+        (by rw [← pushout.condition, ← w]; simp) ≫ (pushoutIsoOfIso e g').inv =
+      (pushoutIsoOfIso e g).inv ≫ pushout.desc (k ≫ pushout.inl g' f) (pushout.inr g' f)
+        (by rw [← pushout.condition, ← w]; simp) := by
+  subst w
+  apply pushout.hom_ext <;> simp [pushoutIsoOfIso]
+
 noncomputable
 def Under.congrPushoutIso [HasPushouts C] [P.IsStableUnderCobaseChange]
     [Q.IsStableUnderCobaseChange] [Q.RespectsIso]
@@ -56,11 +66,14 @@ def Under.congrPushoutIso [HasPushouts C] [P.IsStableUnderCobaseChange]
     (Under.congr P Q eX).functor ⋙ Under.pushout P Q f' ≅
       Under.pushout P Q f ⋙ (Under.congr P Q eY).functor :=
   NatIso.ofComponents
-    (fun A ↦ Under.isoMk
-      ((pushoutIsoOfIso (CategoryTheory.Arrow.isoMk eX eY h.symm) A.hom).symm)) <|
+    (fun A ↦ Under.isoMk (A := (Under.pushout P Q f').obj ((Under.congr P Q eX).functor.obj A))
+      (B := (Under.congr P Q eY).functor.obj ((Under.pushout P Q f).obj A))
+      (pushoutIsoOfIso (CategoryTheory.Arrow.isoMk eX eY h.symm) A.hom).symm
+      (pushout.inr_desc _ _ _)) <|
     fun {A B} g ↦ by
       ext
-      apply pushout.hom_ext <;> simp [Under.pushout]
+      exact pushoutIsoOfIso_inv_naturality (g := A.hom) (g' := B.hom)
+        (CategoryTheory.Arrow.isoMk eX eY h.symm) g.right (CategoryTheory.Under.w g.hom)
 
 end CategoryTheory.MorphismProperty
 
@@ -109,6 +122,12 @@ lemma _root_.CommRingCat.Under.property_limit_of_hasFiniteProducts_of_hasEqualiz
   rw [← this, CommRingCat.hom_comp, hQi.cancel_right_isIso]
   exact A.prop
 
+lemma _root_.RingHom.RespectsIso.of_under_iso (hQi : RingHom.RespectsIso Q) {R : CommRingCat.{u}}
+    {A B : CategoryTheory.Under R} (e : A ≅ B) (h : Q B.hom.hom) : Q A.hom.hom := by
+  rw [← CategoryTheory.Under.w e.inv, CommRingCat.hom_comp, hQi.cancel_right_isIso]
+  exact h
+
+set_option backward.isDefEq.respectTransparency.types false in
 @[implicit_reducible]
 noncomputable
 def createsFiniteColimits (hQi : RingHom.RespectsIso Q) (hQp : RingHom.HasFiniteProducts Q)
@@ -142,16 +161,8 @@ def createsFiniteColimits (hQi : RingHom.RespectsIso Q) (hQp : RingHom.HasFinite
         limit (D' ⋙ Affine.pullback U.1.ι ⋙ (Affine.Γ U.1).rightOp).leftOp :=
       i₃ ≪≫ (limitLeftOpIsoUnopColimit
         (D' ⋙ Affine.pullback U.1.ι ⋙ (Affine.Γ ↑↑U).rightOp)).symm
-    have := CategoryTheory.Under.w i₄.inv
     rw [HasAffineProperty.iff_of_isAffine (P := P)]
-    simp
-    constructor
-    · infer_instance
-    have heq : (colimit (D' ⋙ Affine.pullback U.1.ι)).hom.appTop =
-        ((Affine.Γ U.1).rightOp.obj (colimit (D' ⋙ Affine.pullback U.1.ι))).unop.hom := rfl
-    rw [heq, ← this, CommRingCat.hom_comp]
-    simp only [Functor.rightOp_obj]
-    rw [hQi.cancel_right_isIso]
+    refine ⟨inferInstance, hQi.of_under_iso i₄ ?_⟩
     apply _root_.CommRingCat.Under.property_limit_of_hasFiniteProducts_of_hasEqualizers
     · exact hQi
     · exact hQp
@@ -180,48 +191,26 @@ lemma preservesFiniteColimits_toAffine (hQi : RingHom.RespectsIso Q)
   have := createsFiniteColimits (X := X) P hQi hQp hQe
   infer_instance
 
-@[simps!]
-def _root_.AlgebraicGeometry.IsAffineOpen.ΓProp
-    (hQi : RingHom.RespectsIso Q)
-    {S : Scheme.{u}} {U : S.Opens} (hU : IsAffineOpen U) :
-    (P.Over ⊤ S)ᵒᵖ ⥤ (RingHom.toMorphismProperty Q).Under ⊤ Γ(S, U) where
-  obj X := MorphismProperty.Under.mk _ (X.unop.hom.app U) <| by
+/-- Global sections as a functor from `P.Over ⊤ S` to `Γ(S, ⊤)`-algebras satisfying `Q`. -/
+@[simps! obj_hom map_right]
+def ΓProp (hQi : RingHom.RespectsIso Q) (S : Scheme.{u}) [IsAffine S] :
+    (P.Over ⊤ S)ᵒᵖ ⥤ (RingHom.toMorphismProperty Q).Under ⊤ Γ(S, ⊤) where
+  obj X := MorphismProperty.Under.mk _ X.unop.hom.appTop <| by
     have : targetAffineLocally (affineAnd Q) X.unop.hom := by
       rw [← HasAffineProperty.eq_targetAffineLocally P]
       exact X.unop.prop
     rw [targetAffineLocally_affineAnd_iff hQi] at this
-    exact (this U hU).2
-  map {X Y} f := MorphismProperty.Under.homMk
-      (f.unop.left.appLE (X.unop.hom ⁻¹ᵁ U) (Y.unop.hom ⁻¹ᵁ U)
-      (by rw [← Scheme.Hom.comp_preimage, CategoryTheory.Over.w])) <| by
-    simp [Scheme.Hom.app_eq_appLE, Scheme.Hom.appLE_comp_appLE]
+    exact (this ⊤ (isAffineOpen_top S)).2
+  map f := MorphismProperty.Under.homMk f.unop.left.appTop <|
+    (Scheme.Hom.comp_appTop _ _).symm.trans congr(($(CategoryTheory.Over.w f.unop.hom)).appTop)
   map_id X := by
     ext : 1
-    simp only [Functor.id_obj, Functor.const_obj_obj,
-      Scheme.Hom.appLE,
-      homOfLE_leOfHom, homOfLE_refl, op_id, unop_id, Comma.id_hom,
-      CategoryTheory.Comma.id_left, Scheme.Hom.id_app, Category.id_comp,
-      Under.homMk_hom, Under.homMk_right, CategoryTheory.Comma.id_right]
-    apply CategoryTheory.Functor.map_id
-  map_comp {X Y Z} f g := by
+    exact Scheme.Hom.id_appTop
+  map_comp f g := by
     ext : 1
-    show Scheme.Hom.appLE (g.unop.left ≫ f.unop.left) _ _ _ =
-      Scheme.Hom.appLE _ _ _ _ ≫ Scheme.Hom.appLE _ _ _ _
-    rw [Scheme.Hom.appLE_comp_appLE]
+    exact Scheme.Hom.comp_appTop _ _
 
-@[simps! obj_hom]
-def ΓProp (hQi : RingHom.RespectsIso Q) (S : Scheme.{u}) [IsAffine S] :
-    (P.Over ⊤ S)ᵒᵖ ⥤ (RingHom.toMorphismProperty Q).Under ⊤ Γ(S, ⊤) :=
-  (isAffineOpen_top S).ΓProp P hQi
-
-omit [P.IsStableUnderBaseChange] in
--- `simps` generates this with `appLE` on the RHS
-@[simp]
-lemma ΓProp_map_right (hQi : RingHom.RespectsIso Q) (S : Scheme.{u}) [IsAffine S]
-    {X Y : (P.Over ⊤ S)ᵒᵖ} (f : X ⟶ Y) :
-    ((ΓProp P hQi S).map f).right = f.unop.left.appTop := by
-  exact (Scheme.Hom.app_eq_appLE ..).symm
-
+set_option backward.isDefEq.respectTransparency.types false in
 lemma _root_.AlgebraicGeometry.Scheme.Hom.appTop_bijective_of_isAffine
       {X Y : Scheme.{u}} [IsAffine X] [IsAffine Y] :
     Function.Bijective (fun (f : X ⟶ Y) ↦ f.appTop) := by
@@ -242,7 +231,7 @@ lemma faithful_ΓProp (hQi : RingHom.RespectsIso Q) {S : Scheme.{u}} [IsAffine S
       have : IsAffine X.left := isAffine_of_isAffineHom (Y := S) X.hom
       have : IsAffine Y.left := isAffine_of_isAffineHom (Y := S) Y.hom
       apply AlgebraicGeometry.Scheme.Hom.appTop_bijective_of_isAffine.injective
-      simpa using congr($(hfg).right)
+      exact congr($(hfg).right)
     rw [this]
 
 omit [P.IsStableUnderBaseChange] in
@@ -250,16 +239,17 @@ lemma full_ΓProp (hQi : RingHom.RespectsIso Q) {S : Scheme.{u}} [IsAffine S] :
     (ΓProp P hQi S).Full where
   map_surjective := by
     intro ⟨X⟩ ⟨Y⟩ f
-    have : IsAffine ((𝟭 Scheme).obj X.left) := isAffine_of_isAffineHom (Y := S) X.hom
-    have : IsAffine ((𝟭 Scheme).obj Y.left) := isAffine_of_isAffineHom (Y := S) Y.hom
-    have : IsAffine ((Functor.fromPUnit S).obj X.right) := inferInstanceAs <| IsAffine S
+    have : IsAffine X.left := isAffine_of_isAffineHom (Y := S) X.hom
     have : IsAffine Y.left := isAffine_of_isAffineHom (Y := S) Y.hom
-    obtain ⟨f', h⟩ := AlgebraicGeometry.Scheme.Hom.appTop_bijective_of_isAffine.surjective f.right
-    use (MorphismProperty.Over.homMk f' <| by
-      apply AlgebraicGeometry.Scheme.Hom.appTop_bijective_of_isAffine.injective
-      simpa [h] using f.w.symm).op
+    obtain ⟨f', h⟩ := (AlgebraicGeometry.Scheme.Hom.appTop_bijective_of_isAffine
+      (X := Y.left) (Y := X.left)).surjective f.right
+    have hw : f' ≫ X.hom = Y.hom :=
+      (Scheme.Hom.appTop_bijective_of_isAffine (X := Y.left) (Y := S)).injective <|
+        (Scheme.Hom.comp_appTop _ _).trans <| congr(X.hom.appTop ≫ $h).trans <|
+          CategoryTheory.Under.w f.hom
+    refine ⟨(MorphismProperty.Over.homMk f' hw).op, ?_⟩
     ext : 1
-    simpa using h
+    exact h
 
 omit [P.IsStableUnderBaseChange] in
 lemma essSurj_ΓProp (hQi : RingHom.RespectsIso Q) {S : Scheme.{u}} [IsAffine S] :
@@ -270,7 +260,12 @@ lemma essSurj_ΓProp (hQi : RingHom.RespectsIso Q) {S : Scheme.{u}} [IsAffine S]
       exact R.prop
       infer_instance
     refine ⟨⟨X⟩, ⟨Under.isoMk (Scheme.ΓSpecIso _) ?_⟩⟩
-    simp [X, Scheme.isoSpec]
+    change (Spec.map R.hom ≫ S.isoSpec.inv).appTop ≫ (Scheme.ΓSpecIso R.right).hom = R.hom
+    have h : S.isoSpec.inv.appTop = (Scheme.ΓSpecIso Γ(S, ⊤)).inv := by
+      rw [← cancel_mono (Scheme.ΓSpecIso Γ(S, ⊤)).hom, Iso.inv_hom_id, ← Scheme.toSpecΓ_appTop,
+        ← Scheme.Hom.comp_appTop, Scheme.toSpecΓ_isoSpec_inv, Scheme.Hom.id_appTop]
+    rw [Scheme.Hom.comp_appTop, h, Category.assoc, Scheme.ΓSpecIso_naturality]
+    exact Iso.inv_hom_id_assoc _ _
 
 omit [P.IsStableUnderBaseChange] in
 lemma isEquivalence_ΓProp (hQi : RingHom.RespectsIso Q) {S : Scheme.{u}} [IsAffine S] :
@@ -278,8 +273,6 @@ lemma isEquivalence_ΓProp (hQi : RingHom.RespectsIso Q) {S : Scheme.{u}} [IsAff
   faithful := faithful_ΓProp ..
   full := full_ΓProp ..
   essSurj := essSurj_ΓProp ..
-
-attribute [simp] Scheme.Hom.appLE_comp_appLE Scheme.Hom.appLE_comp_appLE_assoc
 
 noncomputable
 def pullbackΓPropIso [(RingHom.toMorphismProperty Q).IsStableUnderCobaseChange]
@@ -290,20 +283,20 @@ def pullbackΓPropIso [(RingHom.toMorphismProperty Q).IsStableUnderCobaseChange]
   NatIso.ofComponents
     (fun X ↦
       haveI : IsAffine X.unop.left := isAffine_of_isAffineHom (Y := T) X.unop.hom
-      Under.isoMk (ΓpullbackIsoPushout (X := X.unop.left) (Y := S) (S := T)
-        (X.unop.hom : X.unop.left ⟶ T) f) <| by simp) <| fun {X Y} g ↦ by
+      MorphismProperty.Under.isoMk
+        (A := (ΓProp P hQi S).obj (.op ((Over.pullback P ⊤ f).obj X.unop)))
+        (B := (Under.pushout _ ⊤ f.appTop).obj ((ΓProp P hQi T).obj X))
+        (ΓpullbackIsoPushout (X := X.unop.left) (Y := S) (S := T)
+          (X.unop.hom : X.unop.left ⟶ T) f)
+        (app_snd_ΓpullbackIsoPushout_hom (X := X.unop.left) (S := T) X.unop.hom f)) <|
+    fun {X Y} g ↦ by
     ext : 1
-    dsimp [MorphismProperty.Under.pushout]
-    have : IsAffine ((𝟭 Scheme).obj (Opposite.unop X).left) :=
-      isAffine_of_isAffineHom (Y := T) X.unop.hom
-    have : IsAffine ((Functor.fromPUnit T).obj (Opposite.unop X).right) :=
-      inferInstanceAs <| IsAffine T
-    rw [← cancel_epi (ΓpullbackIsoPushout (X.unop).hom f).inv]
-    apply pushout.hom_ext
-    · simp [← Scheme.Hom.comp_appTop_assoc]
-    · simp [← Scheme.Hom.comp_appTop_assoc]
+    have : IsAffine X.unop.left := isAffine_of_isAffineHom (Y := T) X.unop.hom
+    have : IsAffine Y.unop.left := isAffine_of_isAffineHom (Y := T) Y.unop.hom
+    exact ΓpullbackIsoPushout_hom_naturality (S := T) (X := X.unop.left) (X' := Y.unop.left)
+      (f := X.unop.hom) (f' := Y.unop.hom) f
+      g.unop.left (CategoryTheory.Over.w g.unop.hom)
 
-@[simps!]
 noncomputable
 def overSpecEquivUnder (hQi : RingHom.RespectsIso Q) (R : CommRingCat.{u}) :
     (P.Over ⊤ (Spec R))ᵒᵖ ≌ (RingHom.toMorphismProperty Q).Under ⊤ R :=
@@ -481,7 +474,7 @@ lemma _root_.CategoryTheory.MorphismProperty.Over.colimit_post_pullback
   simp only [colimit.post_post, Functor.comp_obj, Iso.app_inv]
   apply colimit.hom_ext
   intro j
-  simp only [Functor.comp_obj, colimit.ι_post, Functor.comp_map, HasColimit.isoOfNatIso_ι_hom_assoc,
+  simp only [Functor.comp_obj, colimit.ι_post, Functor.comp_map, HasColimit.ι_isoOfNatIso_hom_assoc,
     Iso.trans_hom, Functor.isoWhiskerLeft_hom, Iso.symm_hom, NatTrans.comp_app,
     Functor.associator_hom_app, Functor.whiskerLeft_app, Functor.associator_inv_app,
     Category.comp_id, Category.id_comp, colimit.ι_post_assoc]
@@ -510,18 +503,17 @@ lemma _root_.AlgebraicGeometry.IsLocalAtTarget.iff_of_openCover_of_over
     P f ↔ ∀ i : 𝒰.I₀,
       P (pullback.map (X ↘ S) (𝒰.f i) (Y ↘ S) (𝒰.f i) f (𝟙 _) (𝟙 _) (by simp) (by simp)) := by
   have heq (i : 𝒰.I₀) :
-      dsimp% pullback.snd f ((𝒰.pullback₁ (Y ↘ S)).f i) =
+      pullback.snd f (pullback.fst (Y ↘ S) (𝒰.f i)) =
       (pullbackRightPullbackFstIso _ _ _).hom ≫ (pullback.congrHom (by simp) rfl).hom ≫
       pullback.map (X ↘ S) (𝒰.f i) (Y ↘ S) (𝒰.f i) f (𝟙 _) (𝟙 _) (by simp) (by simp) := by
     apply pullback.hom_ext <;> simp [pullback.condition]
   refine ⟨fun hf i ↦ ?_, fun H ↦ ?_⟩
-  · have : P (pullback.snd f ((𝒰.pullback₁ (Y ↘ S)).f i)) :=
+  · have : P (pullback.snd f (pullback.fst (Y ↘ S) (𝒰.f i))) :=
       IsZariskiLocalAtTarget.of_isPullback (.of_hasPullback _ _) hf
-    dsimp at this
     rwa [heq, P.cancel_left_of_respectsIso, P.cancel_left_of_respectsIso] at this
   · rw [IsZariskiLocalAtTarget.iff_of_openCover (P := P) (𝒰.pullback₁ (Y ↘ S))]
-    intro i
-    dsimp [Scheme.Cover.pullbackHom]
+    intro (i : 𝒰.I₀)
+    change P (pullback.snd f (pullback.fst (Y ↘ S) (𝒰.f i)))
     rw [heq, P.cancel_left_of_respectsIso, P.cancel_left_of_respectsIso]
     exact H i
 
@@ -565,15 +557,21 @@ nonrec theorem preservesFiniteColimits_pullback (hQi : RingHom.RespectsIso Q)
       preservesFiniteColimits_toAffine P hQi hQp hQe
     have _ : PreservesFiniteColimits (toAffine P Y) :=
       preservesFiniteColimits_toAffine P hQi hQp hQe
-    rw [← cancel_left_of_respectsIso (isomorphisms Scheme)
-      (colimit.post (D ⋙ Over.pullback P ⊤ f) (Over.pullback P ⊤ (𝒰X.f i))).left]
-    erw [← MorphismProperty.Comma.comp_left]
-    simp only [MorphismProperty.Over.pullback_obj_left, MorphismProperty.Over.pullback_obj_hom,
-      colimit.post_post]
+    have _ : IsOpenImmersion (𝒰X.f i) := 𝒰X.map_prop i
+    have _ : IsAffine (𝒰X.X i) := inferInstanceAs <| IsAffine (Spec _)
+    have _ : IsAffine (Y.affineCover.X i.1) := inferInstanceAs <| IsAffine (Spec _)
+    have _ : IsOpenImmersion uᵢ := Y.affineCover.map_prop i.1
+    have _ : PreservesColimitsOfShape J (Over.pullback P ⊤ uᵢ) :=
+      preservesColimitsOfShape_pullback_of_toAffine P uᵢ
+    have _ : PreservesColimitsOfShape J (Over.pullback P ⊤ (𝒰X.f i)) :=
+      preservesColimitsOfShape_pullback_of_toAffine P (𝒰X.f i)
     have heq : 𝒰X.f i = (Scheme.OpenCover.fromAffineRefinement _).h₀ i ≫ pullback.fst f uᵢ := by
       exact ((Scheme.OpenCover.fromAffineRefinement (Y.affineCover.pullback₁ f)).w₀ i).symm
     let aux : 𝒰X.X i ⟶ Y.affineCover.X i.fst :=
       (Scheme.OpenCover.fromAffineRefinement _).h₀ i ≫ pullback.snd f uᵢ
+    have hw : 𝒰X.f i ≫ f = aux ≫ uᵢ :=
+      congr($heq ≫ f).trans <| (Category.assoc _ _ _).trans <|
+        congr(_ ≫ $pullback.condition).trans (Category.assoc _ _ _).symm
     let natiso :
         Over.pullback P ⊤ f ⋙ Over.pullback P ⊤ (𝒰X.f i) ≅
           Over.pullback P ⊤ uᵢ ⋙
@@ -582,18 +580,27 @@ nonrec theorem preservesFiniteColimits_pullback (hQi : RingHom.RespectsIso Q)
               -- ((Scheme.OpenCover.fromAffineRefinement _).h₀ i ≫ pullback.snd f uᵢ) :=
       (MorphismProperty.Over.pullbackComp _ _).symm ≪≫
         MorphismProperty.Over.pullbackCongr
-        (by rw [Category.assoc, ← pullback.condition, heq, Category.assoc]) ≪≫
+        hw ≪≫
         (MorphismProperty.Over.pullbackComp _ _)
     let e := colimit.arrowMkPostIsoOfIso D _ _ natiso
-    have : IsIso ((colimit.post D
-        (Over.pullback P ⊤ f ⋙ MorphismProperty.Over.pullback P ⊤ (𝒰X.f i)))) := by
-      show isomorphisms _ _
-      rw [(isomorphisms _).arrow_mk_iso_iff e, ← colimit.post_post,
-        (isomorphisms _).cancel_right_of_respectsIso]
-      convert isIso_of_reflects_iso _ (Over.forget P ⊤ _ ⋙ Over.forget _)
-      exact this _ ⟨⟨_, rfl⟩, ⟨_, rfl⟩⟩
-    simp only [isomorphisms.iff]
-    infer_instance
+    have : IsIso (colimit.post (D ⋙ Over.pullback P ⊤ f) (Over.pullback P ⊤ (𝒰X.f i)) ≫
+        (Over.pullback P ⊤ (𝒰X.f i)).map (colimit.post D (Over.pullback P ⊤ f))) := by
+      rw [colimit.post_post]
+      change isomorphisms _ _
+      rw [(isomorphisms _).arrow_mk_iso_iff e, ← colimit.post_post]
+      change IsIso _
+      have : IsIso ((Over.forget P ⊤ _ ⋙ Over.forget _).map
+          (colimit.post (D ⋙ Over.pullback P ⊤ uᵢ) (Over.pullback P ⊤ aux))) :=
+        this _ ⟨⟨_, rfl⟩, ⟨_, rfl⟩⟩
+      have := isIso_of_reflects_iso
+        (colimit.post (D ⋙ Over.pullback P ⊤ uᵢ) (Over.pullback P ⊤ aux))
+        (Over.forget P ⊤ _ ⋙ Over.forget _)
+      infer_instance
+    have := IsIso.of_isIso_comp_left
+      (colimit.post (D ⋙ Over.pullback P ⊤ f) (Over.pullback P ⊤ (𝒰X.f i)))
+      ((Over.pullback P ⊤ (𝒰X.f i)).map (colimit.post D (Over.pullback P ⊤ f)))
+    exact inferInstanceAs <| IsIso ((Over.forget P ⊤ _ ⋙ Over.forget _).map
+      ((Over.pullback P ⊤ (𝒰X.f i)).map (colimit.post D (Over.pullback P ⊤ f))))
   obtain ⟨⟨R, rfl⟩, ⟨S, rfl⟩⟩ := H
   obtain ⟨φ, rfl⟩ := Spec.map_surjective f
   have : PreservesColimitsOfShape J (MorphismProperty.Over.pullback P ⊤ (Spec.map φ)) := by

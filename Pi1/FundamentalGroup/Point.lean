@@ -186,43 +186,31 @@ lemma isField_of_isConnected (X : FiniteEtale (Spec (.of k))) [IsConnected X] :
 noncomputable instance (X : FiniteEtale (Spec (.of k))) [IsConnected X] : Field Γ(X.left, ⊤) :=
   (isField_of_isConnected _ X).toField
 
+lemma ofHom_algebraMap_left (X : FiniteEtale (Spec (.of k))) :
+    CommRingCat.ofHom (algebraMap k Γ(X.left, ⊤)) =
+      (Scheme.ΓSpecIso (.of k)).inv ≫ X.hom.appTop := by
+  rw [Scheme.Hom.appTop, Scheme.Hom.app_eq_appLE]
+  rfl
+
 noncomputable
 def homEquivAlgHom (X : FiniteEtale (Spec (.of k))) :
     (Over.mk (ξ k K) ⟶ X.toComma) ≃ (Γ(X.left, ⊤) →ₐ[k] K) where
   toFun x :=
     { __ := RingHom.comp (Scheme.ΓSpecIso _).hom.hom x.left.appTop.hom,
       commutes' a := by
-        have := congr((CommRingCat.Hom.hom (Scheme.ΓSpecIso (CommRingCat.of K)).hom)
-          ($(Over.w x).appTop.hom
-            ((Scheme.ΓSpecIso (CommRingCat.of k)).commRingCatIsoToRingEquiv.symm a)))
-        dsimp only [Functor.const_obj_obj, Over.mk_left, Scheme.Hom.comp_app,
-          TopologicalSpace.Opens.map_top, CommRingCat.hom_comp, RingHom.coe_comp,
-          Function.comp_apply, Functor.id_obj, Over.mk_hom] at this
-        dsimp only [Over.mk_left, RingHom.toMonoidHom_eq_coe, OneHom.toFun_eq_coe,
-          MonoidHom.toOneHom_coe, MonoidHom.coe_coe, RingHom.coe_comp, Function.comp_apply]
-        rw [RingHom.algebraMap_toAlgebra]
-        dsimp [Scheme.Hom.appTop]
-        convert this
-        · simp [Scheme.Hom.appLE]
-        · dsimp [Iso.commRingCatIsoToRingEquiv]
-          rw [← ConcreteCategory.comp_apply]
-          simp [RingHom.comp_apply, Scheme.ΓSpecIso_naturality]
-        }
-  invFun x := Over.homMk
-      (Spec.map (CommRingCat.ofHom x.toRingHom) ≫ X.left.isoSpec.inv) <| by
-    have := x.comp_algebraMap
-    dsimp
-    rw [← this]
-    simp only [Category.assoc, CommRingCat.ofHom_comp, Spec.map_comp]
-    congr
-    rw [RingHom.algebraMap_toAlgebra]
-    dsimp only [OverClass.fromOver_over, RingEquiv.toRingHom_eq_coe, CommRingCat.ofHom_comp,
-      CommRingCat.ofHom_hom]
-    rw [Spec.map_comp, Scheme.Hom.appLE]
-    simp only [TopologicalSpace.Opens.map_top, homOfLE_refl, op_id, CategoryTheory.Functor.map_id,
-      Category.comp_id]
-    rw [← Scheme.isoSpec_inv_naturality, Scheme.isoSpec_Spec_inv]
-    rfl
+        have w : x.left ≫ X.hom = Spec.map (CommRingCat.ofHom (algebraMap k K)) := Over.w x
+        have h : CommRingCat.ofHom (algebraMap k Γ(X.left, ⊤)) ≫ x.left.appTop ≫
+            (Scheme.ΓSpecIso (.of K)).hom = CommRingCat.ofHom (algebraMap k K) := by
+          rw [ofHom_algebraMap_left, Category.assoc, ← Scheme.Hom.comp_appTop_assoc, w,
+            Scheme.ΓSpecIso_naturality, Iso.inv_hom_id_assoc]
+        exact congr(($h).hom a) }
+  invFun x := Over.homMk (Spec.map (CommRingCat.ofHom x.toRingHom) ≫ X.left.isoSpec.inv) <| by
+    have h : X.left.isoSpec.inv ≫ X.hom =
+        Spec.map (CommRingCat.ofHom (algebraMap k Γ(X.left, ⊤))) := by
+      rw [ofHom_algebraMap_left, Spec.map_comp, ← Scheme.isoSpec_Spec_inv]
+      exact (Scheme.isoSpec_inv_naturality (X := X.left) (Y := Spec (.of k)) X.hom).symm
+    refine (Category.assoc _ _ _).trans (congr(_ ≫ $h).trans ((Spec.map_comp _ _).symm.trans ?_))
+    exact congr(Spec.map (CommRingCat.ofHom $(x.comp_algebraMap)))
   left_inv x := by
     ext1
     dsimp
@@ -231,16 +219,16 @@ def homEquivAlgHom (X : FiniteEtale (Spec (.of k))) :
     simp
   right_inv x := by
     apply AlgHom.toRingHom_injective
-    dsimp
-    rw [← CommRingCat.hom_comp, ← CommRingCat.hom_comp]
-    simp only [Category.assoc, Scheme.ΓSpecIso_naturality]
-    rw [← Scheme.Hom.appTop]
-    change CommRingCat.Hom.hom (X.left.isoSpec.inv.appTop ≫
-        (Scheme.ΓSpecIso Γ(X.left, ⊤)).hom ≫ CommRingCat.ofHom x.toRingHom) = _
-    rw [← Scheme.toSpecΓ_appTop, ← Scheme.Hom.comp_appTop_assoc,
-      Scheme.toSpecΓ_isoSpec_inv, Scheme.Hom.id_appTop, Category.id_comp]
-    simp
+    have h₁ : X.left.isoSpec.inv.appTop ≫ (Scheme.ΓSpecIso Γ(X.left, ⊤)).hom = 𝟙 _ := by
+      rw [← Scheme.toSpecΓ_appTop, ← Scheme.Hom.comp_appTop, Scheme.toSpecΓ_isoSpec_inv,
+        Scheme.Hom.id_appTop]
+    have h₂ : (Spec.map (CommRingCat.ofHom x.toRingHom) ≫ X.left.isoSpec.inv).appTop ≫
+        (Scheme.ΓSpecIso (.of K)).hom = CommRingCat.ofHom x.toRingHom := by
+      rw [Scheme.Hom.comp_appTop, Category.assoc, Scheme.ΓSpecIso_naturality]
+      exact (Category.assoc _ _ _).symm.trans (congr($h₁ ≫ _).trans (Category.id_comp _))
+    exact congr(($h₂).hom)
 
+set_option backward.isDefEq.respectTransparency.types false in
 lemma homEquivAlgHom_smul (X : FiniteEtale (Spec (.of k))) [IsConnected X] (g : K ≃ₐ[k] K) (x) :
     (homEquivAlgHom k K X) (g • x) = g • (homEquivAlgHom k K X x) := by
   rw [homEquivAlgHom]
@@ -267,29 +255,34 @@ instance [IsGalois k K] (X : FiniteEtale (Spec (.of k))) [IsGalois X] :
   apply (homEquivAlgHom k K X).injective
   rwa [homEquivAlgHom_smul]
 
+lemma isFiniteEtale_of_finite_of_isSeparable (L : Type u) [Field L] [Algebra k L]
+    [Module.Finite k L] [Algebra.IsSeparable k L] : IsFiniteEtale (ξ k L) := by
+  rw [IsFiniteEtale.SpecMap_iff, CommRingCat.hom_ofHom, RingHom.finiteEtale_algebraMap_iff]
+  have : Algebra.Etale k L :=
+    ⟨.of_isSeparable k L, Algebra.FinitePresentation.of_finiteType.mp inferInstance⟩
+  constructor
+
+lemma apply_eq_of_smul_eq (g : K ≃ₐ[k] K) (L : Type u) [Field L] [Algebra k L]
+    [IsFiniteEtale (ξ k L)] (i : L →ₐ[k] K)
+    (H : ∀ x : (Over.mk (ξ k K) ⟶ (FiniteEtale.mk (ξ k L)).toComma), g • x = x) (a : L) :
+    g (i a) = i a := by
+  have w : Spec.map (CommRingCat.ofHom i.toRingHom) ≫ ξ k L = ξ k K :=
+    (Spec.map_comp _ _).symm.trans congr(Spec.map (CommRingCat.ofHom $(i.comp_algebraMap)))
+  have h : Spec.map (CommRingCat.ofHom (g : K →+* K)) ≫ Spec.map (CommRingCat.ofHom i.toRingHom) =
+      Spec.map (CommRingCat.ofHom i.toRingHom) := congr(($(H (Over.homMk _ w))).left)
+  have h' : CommRingCat.ofHom i.toRingHom ≫ CommRingCat.ofHom (g : K →+* K) =
+      CommRingCat.ofHom i.toRingHom := Spec.map_injective ((Spec.map_comp _ _).trans h)
+  exact congr(($h').hom a)
+
 lemma eq_one_of_smul_eq [Algebra.IsSeparable k K] (g : K ≃ₐ[k] K)
     (H : ∀ (X : FiniteEtale (Spec (.of k))) (x : (Over.mk (ξ k K) ⟶ X.toComma)), g • x = x) :
     g = 1 := by
   ext x
   let L := IntermediateField.adjoin k {x}
-  have : IsFiniteEtale (ξ k L) := by
-    rw [IsFiniteEtale.SpecMap_iff, CommRingCat.hom_ofHom, RingHom.finiteEtale_algebraMap_iff]
-    have : Algebra.IsIntegral k L := inferInstance
-    have : Module.Finite k L :=
-      (IntermediateField.fg_adjoin_of_finite (Set.finite_singleton x)).finite_of_isAlgebraic
-    have : Algebra.Etale k L :=
-      ⟨.of_isSeparable k L, Algebra.FinitePresentation.of_finiteType.mp inferInstance⟩
-    constructor
-  let X : FiniteEtale (Spec (.of k)) := FiniteEtale.mk (ξ k L)
-  let y : Over.mk (ξ k K) ⟶ X.toComma := by
-    refine Over.homMk (Spec.map <| CommRingCat.ofHom L.subtype) ?_
-    simp [X, ← Spec.map_comp, Spec.map_injective.eq_iff, ConcreteCategory.ext_iff]
-  specialize H X y
-  rw [CostructuredArrow.ext_iff] at H
-  simp only [Over.mk_left, Subalgebra.toSubsemiring_subtype,
-    IntermediateField.coe_type_toSubalgebra, algEquiv_smul_hom, Over.homMk_left, y, X] at H
-  rw [← Spec.map_comp, Spec.map_injective.eq_iff, ConcreteCategory.ext_iff, RingHom.ext_iff] at H
-  exact H ⟨x, IntermediateField.mem_adjoin_simple_self k x⟩
+  have : Module.Finite k L :=
+    (IntermediateField.fg_adjoin_of_finite (Set.finite_singleton x)).finite_of_isAlgebraic
+  have : IsFiniteEtale (ξ k L) := isFiniteEtale_of_finite_of_isSeparable k L
+  exact apply_eq_of_smul_eq k K g L L.val (H _) ⟨x, IntermediateField.mem_adjoin_simple_self k x⟩
 
 variable [IsGalois k K]
 

@@ -34,7 +34,6 @@ lemma _root_.AlgHom.equalizerRestrictScalars_symm_apply [Algebra S A] [Algebra S
   rfl
 
 variable (S) in
-set_option maxHeartbeats 0 in
 noncomputable
 def _root_.AlgHom.equalizerCancelBaseChange (f g : A →ₐ[R] B) (T : Type u) [CommRing T]
     [Algebra R T] :
@@ -95,7 +94,6 @@ lemma _root_.AlgHom.tensorEqualizerEquiv_symm_apply
   ext
   simp
 
-set_option maxHeartbeats 0 in
 noncomputable
 def auxEquivRHS (f g : A →ₐ[R] B) (T : Type u) [CommRing T] [Algebra R T] [Module.Flat R T] :
     T ⊗[R] ((S ⊗ₘ f) ≟ₐ (S ⊗ₘ g)) ≃ₐ[T]
@@ -119,17 +117,15 @@ lemma auxEquivRHS_symm_tmul (f g : A →ₐ[R] B) (T : Type u) [CommRing T] [Alg
     [Module.Flat R T] (x : S) :
     (auxEquivRHS (S := S) f g T).symm (algebraMap (T ⊗[R] S) _ (1 ⊗ₜ x)) =
       1 ⊗ₜ algebraMap _ _ x := by
-  simpa [auxEquivRHS, AlgHom.equalizerCongr_symm_apply] using!
-    AlgHom.tensorEqualizerEquiv_symm_apply ..
+  rw [AlgEquiv.symm_apply_eq]
+  rfl
 
 lemma auxEquivRHS_symm_tmul' (f g : A →ₐ[R] B) (T : Type u) [CommRing T] [Algebra R T]
     [Module.Flat R T] (x : AlgHom.equalizer f g) :
     (auxEquivRHS (S := S) f g T).symm ⟨1 ⊗ₜ (1 ⊗ₜ x), by simp [show f x = g x from x.2]⟩ =
       1 ⊗ₜ ⟨1 ⊗ₜ x, by simp [show f x = g x from x.2]⟩ := by
-  simp only [auxEquivRHS, AlgEquiv.symm_trans_apply, AlgEquiv.symm_symm]
-  rw [AlgHom.equalizerCancelBaseChange_tmul f g T x.1 x.2]
-  exact AlgHom.tensorEqualizerEquiv_symm_apply T T (TensorProduct.map (.id R S) f)
-    (TensorProduct.map (.id R S) g) (1 ⊗ₜ x) (by simp [show f x = g x from x.2])
+  rw [AlgEquiv.symm_apply_eq]
+  rfl
 
 noncomputable
 def auxEquivLHS (f g : A →ₐ[R] B) (T : Type u) [CommRing T] [Algebra R T] [Module.Flat R T] :
@@ -173,7 +169,6 @@ lemma _root_.AlgHom.tensorEqualizer_tmul_one' {R : Type*} (S : Type*) [CommRing 
   rfl
 
 variable (S) in
-set_option maxHeartbeats 0 in
 lemma TensorProduct.map_tensorEqualizer_bijective_iff_tensorEqualizer_map_bijective
     (f g : A →ₐ[R] B) (T : Type u) [CommRing T] [Algebra R T] [Module.Flat R T] :
     Function.Bijective ⇑(TensorProduct.map (AlgHom.id T T) (AlgHom.tensorEqualizer R S f g)) ↔
@@ -186,45 +181,16 @@ lemma TensorProduct.map_tensorEqualizer_bijective_iff_tensorEqualizer_map_biject
   let eRHS : T ⊗[R] ((S ⊗ₘ f) ≟ₐ (S ⊗ₘ g)) ≃ₐ[T]
       ((T ⊗[R] S) ⊗ₘ (T ⊗ₘ f)) ≟ₐ ((T ⊗[R] S) ⊗ₘ (T ⊗ₘ g)) :=
     auxEquivRHS f g T
-  have : IsScalarTower R T
-      (T ⊗[R] ↥(TensorProduct.map (AlgHom.id R S) f ≟ₐ TensorProduct.map (AlgHom.id R S) g)) :=
-    TensorProduct.isScalarTower_left
   let u := (TensorProduct.map (.id T T) f).tensorEqualizer T (T ⊗[R] S)
     (TensorProduct.map (.id T T) g)
-  have heq : TensorProduct.map (AlgHom.id T T) (AlgHom.tensorEqualizer R S f g) =
-      eRHS.symm.toAlgHom.comp
-        (((TensorProduct.map (.id T T) f).tensorEqualizer T (T ⊗[R] S)
-            (TensorProduct.map (.id T T) g)).comp
-          eLHS.toAlgHom) := by
-    ext x
-    · simp only [TensorProduct.map_restrictScalars_comp_includeRight, AlgHom.coe_comp,
-        Function.comp_apply, TensorProduct.includeLeft_apply, TensorProduct.includeRight_apply,
-        AlgHom.coe_restrictScalars']
-      erw [AlgHom.comp_apply]
-      erw [AlgHom.comp_apply]
-      simp only [AlgEquiv.coe_toAlgHom, auxEquivLHS_one_tmul_one, eLHS]
-      show 1 ⊗ₜ[R] (AlgHom.tensorEqualizer S S f g) (x ⊗ₜ 1) = eRHS.symm
-        ((AlgHom.tensorEqualizer (T ⊗[R] S) (T ⊗[R] S)
-          (TensorProduct.map (AlgHom.id T T) f) (TensorProduct.map (AlgHom.id T T) g))
-          ((1 ⊗ₜ[R] x) ⊗ₜ[T] 1))
-      rw [AlgHom.tensorEqualizer_tmul_one, AlgHom.tensorEqualizer_tmul_one,
-        auxEquivRHS_symm_tmul]
-    · simp only [TensorProduct.map_restrictScalars_comp_includeRight, AlgHom.coe_comp,
-        AlgHom.coe_restrictScalars', Function.comp_apply, TensorProduct.includeRight_apply,
-        eLHS]
-      erw [AlgHom.comp_apply]
-      erw [AlgHom.comp_apply]
-      simp only [AlgEquiv.coe_toAlgHom]
-      rw [auxEquivLHS_one_one_tmul]
-      rw [AlgHom.tensorEqualizer_one_tmul, AlgHom.tensorEqualizer_one_tmul,
-        auxEquivRHS_symm_tmul']
-  refine ⟨fun H ↦ ?_, fun H ↦ ?_⟩
-  · rw [heq] at H
-    rw [← Function.Bijective.of_comp_iff _ eLHS.bijective]
-    rw [← Function.Bijective.of_comp_iff' eRHS.symm.bijective]
-    exact H
-  · rw [heq]
-    apply eRHS.symm.bijective.comp
-    exact H.comp eLHS.bijective
+  have heq : eRHS.toAlgHom.comp
+      (TensorProduct.map (AlgHom.id T T) (AlgHom.tensorEqualizer R S f g)) =
+        u.comp eLHS.toAlgHom := by
+    ext x <;> rfl
+  have heq' : eRHS ∘ TensorProduct.map (AlgHom.id T T) (AlgHom.tensorEqualizer R S f g) =
+      u ∘ eLHS :=
+    funext (DFunLike.congr_fun heq)
+  exact (Function.Bijective.of_comp_iff' eRHS.bijective _).symm.trans
+    (heq' ▸ Function.Bijective.of_comp_iff u eLHS.bijective)
 
 end Algebra

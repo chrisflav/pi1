@@ -137,9 +137,10 @@ lemma CodescendsAlong.of_forall_flat {R S : Type u} [CommRing R] [CommRing S] [A
         .piCongrRight fun i ↦ Algebra.TensorProduct.comm ..
   have : algebraMap A (A ⊗[R] S) = e.symm.toRingHom.comp
       (algebraMap A <| ∀ p : t, T p.1 ⊗[R] S) := by
-    ext i x
-    simp [e, A, Pi.algebraMap_instAlgebraForall_apply, -AlgEquiv.symm_toRingEquiv,
-      AlgEquiv.piCongrRight, Algebra.TensorProduct.piRight]
+    refine RingHom.ext fun a ↦ ((AlgEquiv.symm_apply_eq e).mpr ?_).symm
+    ext i
+    simp [e]
+    rfl
   rw [this]
   apply hPi.1
   exact hPl.pi hPi _ _ _ (fun i ↦ H i.1)
