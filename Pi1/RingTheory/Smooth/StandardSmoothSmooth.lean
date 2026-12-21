@@ -5,6 +5,7 @@ Authors: Christian Merten
 -/
 module
 
+public import Mathlib.RingTheory.Localization.Free
 public import Mathlib.RingTheory.Smooth.Locus
 
 /-!

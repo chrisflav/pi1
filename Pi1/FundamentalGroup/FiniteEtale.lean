@@ -5,11 +5,12 @@ Authors: Christian Merten
 -/
 module
 
+public import Mathlib.Algebra.Category.Ring.Under.Property
 public import Mathlib.AlgebraicGeometry.Morphisms.Etale
+public import Mathlib.AlgebraicGeometry.Morphisms.FlatMono
+public import Mathlib.CategoryTheory.Limits.MorphismProperty
 public import Pi1.Mathlib.AlgebraicGeometry.Morphisms.Finite
-public import Pi1.Mathlib.RingTheory.RingHom.Etale
 public import Pi1.FundamentalGroup.AffineAnd
-public import Pi1.RingTheory.StableProperties
 public import Pi1.RingTheory.KerTensor
 
 /-!
@@ -26,10 +27,6 @@ noncomputable section
 universe u
 
 open CategoryTheory Limits
-
-namespace Algebra
-
-end Algebra
 
 namespace RingHom
 
@@ -104,14 +101,17 @@ lemma eq_inf : @IsFiniteEtale = (@IsFinite ⊓ @Etale : MorphismProperty Scheme.
   rw [isFiniteEtale_iff]
   rfl
 
+set_option backward.isDefEq.respectTransparency.types false in
 instance : IsMultiplicative @IsFiniteEtale := by
   rw [eq_inf]
   infer_instance
 
+set_option backward.isDefEq.respectTransparency.types false in
 instance : IsStableUnderBaseChange @IsFiniteEtale := by
   rw [eq_inf]
   infer_instance
 
+set_option backward.isDefEq.respectTransparency.types false in
 instance : HasOfPostcompProperty @IsFiniteEtale @IsFiniteEtale := by
   have : HasOfPostcompProperty @Etale (@IsFinite ⊓ @Etale) := by
     apply HasOfPostcompProperty.of_le (Q := @Etale) (W := @Etale)
@@ -122,6 +122,7 @@ instance : HasOfPostcompProperty @IsFiniteEtale @IsFiniteEtale := by
   rw [eq_inf]
   infer_instance
 
+set_option backward.isDefEq.respectTransparency.types false in
 instance : HasAffineProperty @IsFiniteEtale (affineAnd RingHom.FiniteEtale) := by
   rw [HasAffineProperty.iff, eq_inf]
   constructor
@@ -132,29 +133,28 @@ instance : HasAffineProperty @IsFiniteEtale (affineAnd RingHom.FiniteEtale) := b
     simp only [HasAffineProperty.iff_of_isAffine (P := @IsFinite), and_assoc, and_congr_right_iff]
     intro h
     rw [HasRingHomProperty.iff_of_isAffine (P := @Etale)]
-    rw [RingHom.Etale.iff_locally_isStandardSmoothOfRelativeDimension, and_comm]
+    rw [and_comm]
 
 instance {X Y Z : Scheme.{u}} (f : X ⟶ Y) (g : Y ⟶ Z) [IsFiniteEtale f] [IsFiniteEtale g] :
     IsFiniteEtale (f ≫ g) where
 
 lemma mono_iff {X Y : Scheme.{u}} (f : X ⟶ Y) [IsFiniteEtale f] :
     Mono f ↔ IsOpenImmersion f ∧ IsClosedImmersion f := by
-  refine ⟨fun hf ↦ ⟨inferInstance, ?_⟩, fun ⟨hfo, _⟩ ↦ inferInstance⟩
+  refine ⟨fun hf ↦ ⟨.of_flat_of_mono f, ?_⟩, fun ⟨hfo, _⟩ ↦ inferInstance⟩
   · rw [IsClosedImmersion.iff_isFinite_and_mono]
     exact ⟨inferInstance, inferInstance⟩
 
 end IsFiniteEtale
 
+set_option backward.isDefEq.respectTransparency.types false in
 /-- The category of schemes finite étale over `X`. -/
 def FiniteEtale (X : Scheme.{u}) : Type _ :=
   MorphismProperty.Over @IsFiniteEtale ⊤ X
+deriving Category, HasTerminal, HasPullbacks
 
 namespace FiniteEtale
 
 variable (X : Scheme.{u})
-
-instance : Category (FiniteEtale X) :=
-  inferInstanceAs <| Category (MorphismProperty.Over @IsFiniteEtale ⊤ X)
 
 /-- The forgetful functor from schemes finite étale over `X` to schemes over `X`. -/
 def forget : FiniteEtale X ⥤ Over X :=
@@ -165,18 +165,12 @@ faithful. -/
 def forgetFullyFaithful : (FiniteEtale.forget X).FullyFaithful :=
   MorphismProperty.Comma.forgetFullyFaithful _ _ _
 
-instance : (FiniteEtale.forget X).Full :=
-  inferInstanceAs <| (MorphismProperty.Comma.forget _ _ _ _ _).Full
-instance : (FiniteEtale.forget X).Faithful :=
-  inferInstanceAs <| (MorphismProperty.Comma.forget _ _ _ _ _).Faithful
+instance : (FiniteEtale.forget X).Full := (forgetFullyFaithful X).full
+instance : (FiniteEtale.forget X).Faithful := (forgetFullyFaithful X).faithful
 
-instance : HasTerminal (FiniteEtale X) := by
-  unfold FiniteEtale
-  infer_instance
-
-instance : HasPullbacks (FiniteEtale X) := by
-  unfold FiniteEtale
-  infer_instance
+set_option backward.isDefEq.respectTransparency.types false in
+instance : PreservesFiniteLimits (FiniteEtale.forget X) :=
+  inferInstanceAs <| PreservesFiniteLimits (MorphismProperty.Over.forget _ ⊤ X)
 
 instance (f : FiniteEtale X) : IsFiniteEtale f.hom := f.2
 
@@ -207,11 +201,12 @@ lemma mono_iff (f g : FiniteEtale X) (i : f ⟶ g) :
     Mono i ↔ IsOpenImmersion i.hom.left ∧ IsClosedImmersion i.hom.left := by
   rw [← IsFiniteEtale.mono_iff]
   refine ⟨fun hi ↦ ?_, fun hi ↦ ?_⟩
-  · exact (MorphismProperty.Over.forget _ _ _ ⋙ Over.forget _).map_mono _
-  · exact (MorphismProperty.Over.forget _ _ _ ⋙ Over.forget _).mono_of_mono_map hi
+  · exact (forget X ⋙ Over.forget X).map_mono _
+  · exact (forget X ⋙ Over.forget X).mono_of_mono_map hi
 
 variable {X}
 
+set_option backward.isDefEq.respectTransparency.types false in
 abbrev pullback {Y : Scheme.{u}} (f : X ⟶ Y) : FiniteEtale Y ⥤ FiniteEtale X :=
   MorphismProperty.Over.pullback _ _ f
 
@@ -230,11 +225,8 @@ instance {Y : Scheme.{u}} (f : X ⟶ Y) :
   have (R S : CommRingCat.{u}) (f : R ⟶ S) :
       PreservesFiniteLimits (MorphismProperty.Under.pushout
         (RingHom.toMorphismProperty RingHom.FiniteEtale) ⊤ f) := by
-    apply CommRingCat.preservesFiniteLimits_pushout_of_hasStableEqualizers
-    · exact FiniteEtale.respectsIso
-    · exact FiniteEtale.hasFiniteProducts
-    · exact FiniteEtale.hasEqualizers
-    · exact FiniteEtale.hasStableEqualizers
+    exact FiniteEtale.hasStableEqualizers.preservesFiniteLimits_pushout FiniteEtale.respectsIso
+      FiniteEtale.hasFiniteProducts FiniteEtale.hasEqualizers f
   apply AffineAnd.preservesFiniteColimits_pullback
   · exact FiniteEtale.respectsIso
   · exact FiniteEtale.hasFiniteProducts

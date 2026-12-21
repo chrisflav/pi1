@@ -2,8 +2,8 @@ module
 
 public import Mathlib.Algebra.Lie.OfAssociative
 public import Mathlib.RingTheory.RingHom.Etale
+public import Mathlib.RingTheory.RingHom.Finite
 public import Mathlib.RingTheory.TotallySplit
-public import Pi1.Mathlib.RingTheory.RingHom.Finite
 
 @[expose] public section
 
@@ -103,7 +103,7 @@ lemma Algebra.Etale.of_exists_of_isPrime {R S : Type u} [CommRing R] [CommRing S
 lemma Module.Finite.of_exists_of_isPrime {R S : Type u} [CommRing R] [CommRing S]
     [Algebra R S] (H : ∀ (p : Ideal R) [p.IsPrime], ∃ r ∉ p,
       Module.Finite (Localization.Away r) (Localization.Away r ⊗[R] S)) : Module.Finite R S := by
-  simp_rw [← RingHom.finite_algebraMap_iff] at H ⊢
+  simp_rw [← RingHom.finite_algebraMap] at H ⊢
   apply RingHom.finite_ofLocalizationSpan.of_exists_of_isPrime'
   · exact RingHom.finite_respectsIso
   · intro p hp

@@ -2,6 +2,8 @@ module
 
 public import Mathlib.Logic.Function.Coequalizer
 public import Mathlib.RingTheory.Finiteness.ModuleFinitePresentation
+public import Mathlib.RingTheory.Flat.Equalizer
+public import Mathlib.RingTheory.TensorProduct.IsBaseChangePi
 public import Pi1.RingTheory.FiniteEtale.Descent
 
 @[expose] public section
@@ -37,7 +39,7 @@ lemma AlgHom.exists_cover_eq_of_eq {R A B : Type*} [CommRing R] (S : Submonoid R
     refine Module.Finite.exists_smul_of_comp_eq_of_isLocalizedModule S
       (N := B) (N' := Bₚ) (M := A) u f g ?_
     ext x
-    simpa using DFunLike.congr_fun hf (algebraMap A Aₚ x)
+    simpa [u] using DFunLike.congr_fun hf (algebraMap A Aₚ x)
   use s
   ext a
   simp only [Algebra.TensorProduct.map_restrictScalars_comp_includeRight, coe_comp,
@@ -50,8 +52,8 @@ lemma AlgHom.exists_cover_eq_of_eq {R A B : Type*} [CommRing R] (S : Submonoid R
     rwa [← Algebra.smul_def, ← Algebra.smul_def]
   have := DFunLike.congr_fun hs a
   simp only [Submonoid.smul_def, LinearMap.smul_apply, LieHom.coe_toLinearMap, coe_toLieHom] at this
-  rw [← TensorProduct.tmul_smul]
-  rw [← TensorProduct.tmul_smul, this]
+  rw [← TensorProduct.tmul_smul, ← TensorProduct.tmul_smul]
+  exact congr(1 ⊗ₜ $this)
 
 end
 
@@ -67,12 +69,12 @@ def AlgHom.equalizerCongr {R A A' B B' : Type*} [CommSemiring R]
   AlgEquiv.ofAlgHom
     (AlgHom.codRestrict (eA.toAlgHom.comp (equalizer f g).val) _ <| by
       intro x
-      simp only [coe_comp, AlgEquiv.coe_algHom, Subalgebra.coe_val, Function.comp_apply,
+      simp only [coe_comp, AlgEquiv.coe_toAlgHom, Subalgebra.coe_val, Function.comp_apply,
         mem_equalizer]
       rw [← hf', x.2, hg'])
     (AlgHom.codRestrict (eA.symm.toAlgHom.comp (equalizer f' g').val) _ <| by
       intro x
-      simp only [coe_comp, AlgEquiv.coe_algHom, Subalgebra.coe_val, Function.comp_apply,
+      simp only [coe_comp, AlgEquiv.coe_toAlgHom, Subalgebra.coe_val, Function.comp_apply,
         mem_equalizer]
       apply eB.injective
       rw [hf', hg', AlgEquiv.apply_symm_apply, x.2])
@@ -139,14 +141,14 @@ variable {E F : Type*}
 @[simps!]
 def AlgHom.compRight (R S : Type*) [CommRing R] [CommRing S] [Algebra R S] (σ : E → F) :
     (F → S) →ₐ[R] E → S :=
-  Pi.algHom R _ (fun f ↦ Pi.evalAlgHom R _ (σ f))
+  AlgHom.pi (fun f ↦ Pi.evalAlgHom R _ (σ f))
 
 instance [Finite F] (σ τ : E → F) : Finite (Function.Coequalizer σ τ) :=
   Finite.of_surjective _ (Function.Coequalizer.mk_surjective σ τ)
 
 def RingHom.compRight (R : Type*) [CommRing R] {E F : Type*} (σ : E → F) :
     (F → R) →+* (E → R) :=
-  Pi.ringHom (fun f ↦ Pi.evalRingHom _ (σ f))
+  RingHom.pi (fun f ↦ Pi.evalRingHom _ (σ f))
 
 @[simp]
 lemma RingHom.compRight_apply (R : Type*) [CommRing R] {E F : Type*} (σ : E → F)
@@ -159,7 +161,7 @@ def AlgHom.equalizerCompRightEquiv (R S : Type*) [CommRing R] [CommRing S] [Alge
     AlgHom.equalizer (AlgHom.compRight R S σ) (AlgHom.compRight R S τ) ≃ₐ[R]
       Function.Coequalizer σ τ → S :=
   AlgEquiv.ofAlgHom
-    (Pi.algHom R _ (Function.Coequalizer.desc σ τ
+    (AlgHom.pi (Function.Coequalizer.desc σ τ
       (fun f ↦ (Pi.evalAlgHom R (fun _ ↦ S) f).comp
         (equalizer (AlgHom.compRight R S σ) (AlgHom.compRight R S τ)).val)
         (by ext f ⟨x, hx⟩; exact congrFun hx f)))
@@ -276,13 +278,11 @@ lemma AlgHom.exists_cover_eq_compRight'' {R : Type*} {E F : Type u}
   have : IsLocalization (Algebra.algebraMapSubmonoid (E → R) p.primeCompl)
       (E → Localization.AtPrime p) := by
     rw [← isLocalizedModule_iff_isLocalization]
-    convert IsLocalizedModule.pi p.primeCompl (fun _ ↦ Algebra.linearMap R (Localization.AtPrime p))
-    infer_instance
+    exact IsLocalizedModule.pi p.primeCompl (fun _ ↦ Algebra.linearMap R (Localization.AtPrime p))
   have : IsLocalization (Algebra.algebraMapSubmonoid (F → R) p.primeCompl)
       (F → Localization.AtPrime p) := by
     rw [← isLocalizedModule_iff_isLocalization]
-    convert IsLocalizedModule.pi p.primeCompl (fun _ ↦ Algebra.linearMap R (Localization.AtPrime p))
-    infer_instance
+    exact IsLocalizedModule.pi p.primeCompl (fun _ ↦ Algebra.linearMap R (Localization.AtPrime p))
   let fₚ : (E → Localization.AtPrime p) →ₐ[Localization.AtPrime p] F → Localization.AtPrime p :=
     IsLocalization.mapₐ p.primeCompl (Localization.AtPrime p)
       (E → Localization.AtPrime p)
@@ -294,7 +294,7 @@ lemma AlgHom.exists_cover_eq_compRight'' {R : Type*} {E F : Type u}
       (F → Localization.AtPrime p) (.compRight R R σ)
   have : fₚ = gₚ := by
     rw [hσ]
-    apply AlgHom.coe_ringHom_injective
+    apply AlgHom.toRingHom_injective
     apply IsLocalization.ringHom_ext (Algebra.algebraMapSubmonoid (E → R) p.primeCompl)
     ext x i
     simp only [AlgHom.toRingHom_eq_coe, RingHom.coe_comp, RingHom.coe_coe, Function.comp_apply,
